@@ -1,0 +1,10 @@
+# Windows build files
+*.exe
+*.obj
+*.pdb
+
+# Visual Studio
+.vs/
+
+# Wasm3 build artifacts (if any)
+*.ilk
