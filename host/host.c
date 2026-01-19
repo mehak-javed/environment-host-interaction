@@ -1,54 +1,119 @@
 #include <stdio.h>
 #include <stdlib.h>
+
 #include "../wasm3/source/wasm3.h"
 #include "../wasm3/source/m3_env.h"
+#include "../wasm3/source/m3_api_wasi.h"
 
 
-// Helper to load and execute a WASM module
-void run_wasm(const char* path) {
+/* ================================
+   Host function callable from WASM
+   Signature: void host_print(i32)
+   ================================ */
+m3ApiRawFunction(host_print)
+{
+    m3ApiGetArg(int32_t, value);
+    printf("[host_print] value = %d\n", value);
+    m3ApiSuccess();
+}
+
+
+/* ================================
+   Helper to load and execute a WASM module
+   ================================ */
+void run_wasm(const char* path)
+{
     IM3Environment env = m3_NewEnvironment();
     IM3Runtime runtime = m3_NewRuntime(env, 1024, NULL);
-    IM3Module module;
-    IM3Function f_run;
-    M3Result result;
+    IM3Module module = NULL;
+    IM3Function f_run = NULL;
+    M3Result result = m3Err_none;
 
     printf("\nLoading WASM module: %s\n", path);
 
-    FILE *f = fopen(path, "rb");
-    if (!f) { printf("Cannot open WASM file\n"); return; }
+    /* ---- Load file ---- */
+    FILE* f = fopen(path, "rb");
+    if (!f) {
+        printf("Cannot open WASM file\n");
+        return;
+    }
+
     fseek(f, 0, SEEK_END);
     long fsize = ftell(f);
     fseek(f, 0, SEEK_SET);
 
-    uint8_t *wasm = malloc(fsize);
+    uint8_t* wasm = (uint8_t*)malloc(fsize);
     fread(wasm, 1, fsize, f);
     fclose(f);
 
+    /* ---- Parse module ---- */
     result = m3_ParseModule(env, &module, wasm, fsize);
-    if (result) { printf("ParseModule: %s\n", result); free(wasm); return; }
+    if (result) {
+        printf("ParseModule: %s\n", result);
+        free(wasm);
+        return;
+    }
+
+    /* ---- Load module ---- */
     result = m3_LoadModule(runtime, module);
-    if (result) { printf("LoadModule: %s\n", result); free(wasm); return; }
+    if (result) {
+        printf("LoadModule: %s\n", result);
+        free(wasm);
+        return;
+    }
+
+    /* ---- Link host functions (IMPORTS) ---- */
+    result = m3_LinkRawFunction(
+        module,
+        "env",
+        "host_print",
+        "v(i)",
+        &host_print
+    );
+    if (result) {
+        printf("LinkRawFunction: %s\n", result);
+        free(wasm);
+        return;
+    }
+
+    /* ---- Find exported WASM function ---- */
     result = m3_FindFunction(&f_run, runtime, "run");
-    if (result) { printf("FindFunction: %s\n", result); free(wasm); return; }
+    if (result) {
+        printf("FindFunction: %s\n", result);
+        free(wasm);
+        return;
+    }
+
+    /* ---- Call WASM ---- */
     result = m3_CallV(f_run);
-    if (result) { printf("CallV: %s\n", result); free(wasm); return; }
+    if (result) {
+        printf("CallV: %s\n", result);
+        free(wasm);
+        return;
+    }
 
     printf("WASM module executed successfully!\n");
-    free(wasm);
 
-    // Cleanup
+    /* ---- Cleanup ---- */
+    free(wasm);
     m3_FreeRuntime(runtime);
     m3_FreeEnvironment(env);
 }
 
-int main() {
+
+/* ================================
+   Entry point
+   ================================ */
+int main(void)
+{
     printf("Host application running on Windows with Wasm3\n");
 
-    // Run first module
-    run_wasm("..\\modules\\module1.wasm");
+    /* Run first module */
+run_wasm("modules\\module1.wasm");
 
-    // Run second module (dynamic replacement)
-    run_wasm("..\\modules\\module2.wasm");
 
+
+    /* Swap module at runtime */
+run_wasm("modules\\module2.wasm");
     return 0;
 }
