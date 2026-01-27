@@ -3,7 +3,6 @@
 
 #include "../wasm3/source/wasm3.h"
 #include "../wasm3/source/m3_env.h"
-#include "../wasm3/source/m3_api_wasi.h"
 
 
 /* ================================
@@ -53,29 +52,24 @@ void run_wasm(const char* path)
         free(wasm);
         return;
     }
-    /* ---- Create runtime ---- */
-    IM3Runtime runtime = m3_NewRuntime(env, 1024, NULL);
-    if (!runtime) {
-        printf("Failed to create runtime\n");
-        free(wasm);
-        return;
-    }
-    /* ---- Load module ---- */
+
+    /* ---- Load the module into runtime ---- */
     result = m3_LoadModule(runtime, module);
     if (result) {
         printf("LoadModule: %s\n", result);
         free(wasm);
         return;
     }
-      result = m3_LinkRawFunction(module, "env", "host_print", "v(i)", &host_print);
+
+    /* ---- Link host function to runtime (not module) ---- */
+    result = m3_LinkRawFunction(module, "env", "host_print", "v(i)", &host_print);
     if (result) {
         printf("LinkRawFunction: %s\n", result);
         free(wasm);
         m3_FreeRuntime(runtime);
+        m3_FreeEnvironment(env);
         return;
     }
-
-   
 
     /* ---- Find exported WASM function ---- */
     result = m3_FindFunction(&f_run, runtime, "run");
@@ -110,10 +104,10 @@ int main(void)
     printf("Host application running on Windows with Wasm3\n");
 
     /* Run first module */
-run_wasm("modules\\module1.wasm");
+    run_wasm("..\\modules\\module1.wasm");
 
     /* Swap module at runtime */
-run_wasm("modules\\module2.wasm");
+    run_wasm("..\\modules\\module2.wasm");
 
     return 0;
 }
