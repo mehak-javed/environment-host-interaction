@@ -53,7 +53,13 @@ void run_wasm(const char* path)
         free(wasm);
         return;
     }
-
+    /* ---- Create runtime ---- */
+    IM3Runtime runtime = m3_NewRuntime(env, 1024, NULL);
+    if (!runtime) {
+        printf("Failed to create runtime\n");
+        free(wasm);
+        return;
+    }
     /* ---- Load module ---- */
     result = m3_LoadModule(runtime, module);
     if (result) {
@@ -61,20 +67,15 @@ void run_wasm(const char* path)
         free(wasm);
         return;
     }
-
-    /* ---- Link host functions (IMPORTS) ---- */
-    result = m3_LinkRawFunction(
-        module,
-        "env",
-        "host_print",
-        "v(i)",
-        &host_print
-    );
+      result = m3_LinkRawFunction(module, "env", "host_print", "v(i)", &host_print);
     if (result) {
         printf("LinkRawFunction: %s\n", result);
         free(wasm);
+        m3_FreeRuntime(runtime);
         return;
     }
+
+   
 
     /* ---- Find exported WASM function ---- */
     result = m3_FindFunction(&f_run, runtime, "run");
@@ -111,9 +112,8 @@ int main(void)
     /* Run first module */
 run_wasm("modules\\module1.wasm");
 
-
-
     /* Swap module at runtime */
 run_wasm("modules\\module2.wasm");
+
     return 0;
 }

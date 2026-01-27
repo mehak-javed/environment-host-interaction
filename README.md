@@ -119,8 +119,8 @@ C:\project\modules
 ### Commands
 
 ```cmd
-wat2wasm module1.wat -o module1.wasm
-wat2wasm module2.wat -o module2.wasm
+C:\wabt\bin\wat2wasm.exe C:\project\modules\module1.wat -o C:\project\modules\module1.wasm
+
 ```
 
 ### Expected Output
